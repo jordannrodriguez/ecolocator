@@ -171,19 +171,29 @@ def _attribution_model(model: tf.keras.Model) -> tf.keras.Model:
     if model in _ATTRIBUTION_MODELS:
         return _ATTRIBUTION_MODELS[model]
     num_covs = sum(layer.name.startswith("score_") for layer in model.layers)
-    location = tf.keras.layers.Lambda(tf.stop_gradient)(model.get_layer("loc").output)
+    location = tf.keras.layers.Lambda(tf.stop_gradient, name="attr_stop_location")(
+        model.get_layer("loc").output
+    )
     covariates = []
     for j in range(num_covs):
         score = model.get_layer(f"score_{j}").output
         hidden = model.get_layer(f"head_{j}")(
-            tf.keras.layers.Concatenate()([score, location])
+            tf.keras.layers.Concatenate(name=f"attr_concat_{j}")([score, location])
         )
         correction = model.get_layer(f"correction_{j}")(hidden)
-        covariates.append(tf.keras.layers.Add()([score, correction]))
+        covariates.append(
+            tf.keras.layers.Add(name=f"attr_add_{j}")([score, correction])
+        )
     score_path = (
-        covariates[0] if num_covs == 1 else tf.keras.layers.Concatenate()(covariates)
+        covariates[0]
+        if num_covs == 1
+        else tf.keras.layers.Concatenate(name="attr_score_path")(covariates)
     )
-    both = tf.keras.Model(inputs=model.input, outputs=[model.outputs[1], score_path])
+    both = tf.keras.Model(
+        inputs=model.input,
+        outputs=[model.outputs[1], score_path],
+        name="attribution_model",
+    )
     _ATTRIBUTION_MODELS[model] = both
     return both
 

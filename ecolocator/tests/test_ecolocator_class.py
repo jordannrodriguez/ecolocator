@@ -1097,6 +1097,21 @@ def test_shap_values_by_path_after_load(tmp_path, example_data):
     )
 
 
+def test_shap_values_by_path_after_load_in_new_session(tmp_path, example_data):
+    """testing that by_path works on a loaded model after the layer-name counter resets"""
+    _, _, matrix_path, sample_data_path = example_data
+    tf.keras.backend.clear_session()
+    model = _fit_small(matrix_path, sample_data_path)
+    model.save(str(tmp_path / "m"))
+    tf.keras.backend.clear_session()
+    loaded = EcoLocator.load(str(tmp_path / "m"))
+    masked = str(_masked(sample_data_path, tmp_path))
+    args = (str(matrix_path), masked, str(matrix_path), masked)
+    result = loaded.shap_values(*args, by_path=True)
+    covs = [f"{c}{p}" for c in loaded.cov_names_ for p in ("", "_score", "_location")]
+    assert list(result.columns) == ["snp_id", "x", "y"] + covs
+
+
 def test_shap_values_by_path_checks(example_data, no_covariate_data, tmp_path):
     """testing that by_path refuses the dense network and models without covariates"""
     _, _, matrix_path, sample_data_path = example_data
