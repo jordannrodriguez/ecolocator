@@ -1,5 +1,10 @@
 import numpy as np
-from ecolocator.network import build_network, build_callbacks
+from ecolocator.network import (
+    _attribution_model,
+    build_network,
+    build_callbacks,
+    build_pgs_network,
+)
 
 
 def test_build_network_dual_output():
@@ -192,3 +197,14 @@ def test_path_attributions_match_gradient_explainer():
     np.testing.assert_allclose(
         score + location, expected, atol=0.02 * np.abs(expected).max()
     )
+
+
+def test_attribution_model_names_its_layers():
+    """testing that every layer the attribution model adds has a fixed name"""
+    model = build_pgs_network(3, np.zeros(10), np.ones(10), 1.0)
+    both = _attribution_model(model)
+    added = {layer.name for layer in both.layers} - {
+        layer.name for layer in model.layers
+    }
+    assert added
+    assert all(name.startswith("attr_") for name in added)
